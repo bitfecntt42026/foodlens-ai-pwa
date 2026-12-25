@@ -10,7 +10,7 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 const MAX_BASE64_LENGTH = 7 * 1024 * 1024;
 const MODEL_PATTERN = /^gemini-[a-z0-9.-]{1,48}$/i;
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const REQUEST_TIMEOUT_MS = 26000;
 
 const BASE_HEADERS = {
