@@ -1,0 +1,2381 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FoodLens AI — Nhận diện món ăn &amp; Dinh dưỡng</title>
+  <meta name="description" content="Ứng dụng PWA FoodLens AI nhận diện món ăn qua camera hoặc ảnh tải lên, ước tính dinh dưỡng, nguyên liệu và gợi ý nguồn bài viết, Google Search, Maps, YouTube." />
+  <meta name="theme-color" content="#C2411D" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="FoodLens AI" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <style>
+    :root {
+      --bg-canvas: #FAF7F2;
+      --bg-surface: #FFFFFF;
+      --bg-well: #F2ECE3;
+      --bg-viewfinder: #1F1B18;
+      --border: #E6DDD1;
+      --border-strong: #D4C7B7;
+      --ink: #1F1B18;
+      --ink-secondary: #574D44;
+      --ink-muted: #6E6358;
+      --accent: #C2411D;
+      --accent-hover: #A33415;
+      --accent-soft: #FCEEE8;
+      --herb: #236B48;
+      --herb-soft: #E7F4ED;
+      --saffron: #9A5B04;
+      --saffron-soft: #FEF5E4;
+      --danger: #B91C1C;
+      --danger-soft: #FEE2E2;
+      --font-serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-sm: 0 1px 2px rgba(31, 27, 24, 0.05), 0 4px 12px rgba(31, 27, 24, 0.04);
+      --shadow-md: 0 6px 24px rgba(31, 27, 24, 0.08);
+      --max-w: 1180px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; background: var(--bg-canvas); color: var(--ink); font-family: var(--font-sans); line-height: 1.5; }
+    body { margin: 0; min-height: 100vh; overflow-x: hidden; background: var(--bg-canvas); color: var(--ink); }
+    img, video { display: block; max-width: 100%; height: auto; }
+    button, input, textarea { font: inherit; color: inherit; }
+    a { color: inherit; }
+    [hidden] { display: none !important; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(250, 247, 242, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding-top: env(safe-area-inset-top);
+    }
+    .topbar-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      flex-shrink: 0;
+      border: 1px solid rgba(31, 27, 24, 0.08);
+    }
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .brand-sub {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.01em;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Segmented control */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+      white-space: nowrap;
+    }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--bg-surface);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(31, 27, 24, 0.1);
+    }
+    .seg-btn[aria-pressed="true"][data-mode="live"] {
+      color: var(--herb);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--ink);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: var(--bg-well); border-color: #BFAEA0; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.52; cursor: not-allowed; }
+    .btn-sm { min-height: 36px; padding: 0 12px; font-size: 0.8125rem; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--ink-secondary); }
+    .btn-ghost:hover:not(:disabled) { background: var(--bg-well); color: var(--ink); }
+    .btn-danger { color: var(--danger); border-color: #E7B7B7; background: var(--bg-surface); }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-soft); border-color: #DC9494; }
+    .btn-highlight {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .btn-highlight:hover:not(:disabled) { background: #F8DFD4; }
+    .key-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #B9AEA2;
+      flex-shrink: 0;
+    }
+    .key-dot.ready { background: var(--herb); }
+
+    /* Layout */
+    .shell {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    .intro {
+      margin-bottom: 18px;
+      max-width: 68ch;
+    }
+    .intro h1 {
+      margin: 0 0 6px;
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 3.6vw, 2.55rem);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .intro p {
+      margin: 0;
+      font-size: 0.96rem;
+      color: var(--ink-secondary);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (min-width: 960px) {
+      .workspace {
+        grid-template-columns: minmax(0, 44%) minmax(0, 56%);
+        gap: 24px;
+      }
+      .shell { padding: 28px 24px 64px; }
+      .topbar-inner { padding: 12px 24px; }
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 18px;
+    }
+    @media (min-width: 640px) {
+      .panel { padding: 22px; }
+    }
+
+    /* Capture Studio */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 38px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--bg-surface);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(31, 27, 24, 0.09);
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg-canvas);
+      padding: 28px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .dropzone-icon {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 10px;
+      border-radius: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+    }
+    .dropzone strong {
+      display: block;
+      font-size: 0.98rem;
+      margin-bottom: 4px;
+    }
+    .dropzone span {
+      display: block;
+      font-size: 0.83rem;
+      color: var(--ink-muted);
+    }
+    .paste-hint {
+      margin-top: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--ink-secondary);
+    }
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      background: var(--bg-well);
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 0 5px;
+    }
+
+    /* Camera Viewfinder */
+    .viewfinder {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      width: 100%;
+      border-radius: var(--radius-md);
+      background: var(--bg-viewfinder);
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+    }
+    .viewfinder video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .viewfinder video.mirrored { transform: scaleX(-1); }
+    .vf-guides {
+      position: absolute;
+      inset: 14%;
+      pointer-events: none;
+    }
+    .vf-guides span {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: rgba(250, 247, 242, 0.78);
+      border-style: solid;
+      border-width: 0;
+    }
+    .vf-tl { top: 0; left: 0; border-top-width: 2.5px; border-left-width: 2.5px; border-top-left-radius: 6px; }
+    .vf-tr { top: 0; right: 0; border-top-width: 2.5px; border-right-width: 2.5px; border-top-right-radius: 6px; }
+    .vf-bl { bottom: 0; left: 0; border-bottom-width: 2.5px; border-left-width: 2.5px; border-bottom-left-radius: 6px; }
+    .vf-br { bottom: 0; right: 0; border-bottom-width: 2.5px; border-right-width: 2.5px; border-bottom-right-radius: 6px; }
+    .vf-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      color: #E9E2D8;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+    .camera-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .camera-controls .btn { flex: 1 1 auto; }
+
+    /* Preview stage */
+    .preview-stage {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-canvas);
+    }
+    .preview-media {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: var(--bg-well);
+      overflow: hidden;
+    }
+    .preview-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .preview-meta {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      background: rgba(31, 27, 24, 0.78);
+      color: #FAF7F2;
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      max-width: calc(100% - 20px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .preview-bar {
+      padding: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .preview-bar .btn-primary { flex: 1 1 180px; }
+
+    /* Inline Notice */
+    .notice {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      line-height: 1.45;
+      border: 1px solid var(--border);
+      background: var(--bg-well);
+      color: var(--ink-secondary);
+    }
+    .notice.error {
+      background: var(--danger-soft);
+      border-color: #E7B7B7;
+      color: #8E1B1B;
+    }
+    .notice.warn {
+      background: var(--saffron-soft);
+      border-color: #EAD3A5;
+      color: #6B4104;
+    }
+    .notice.ok {
+      background: var(--herb-soft);
+      border-color: #B4DCC5;
+      color: #195136;
+    }
+
+    /* Sample strip */
+    .section-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 20px 0 10px;
+    }
+    .section-label h2, .section-label h3 {
+      margin: 0;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+    .section-label span { font-size: 0.78rem; color: var(--ink-muted); }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .sample-card {
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-surface);
+      overflow: hidden;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+    }
+    .sample-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+    .sample-card[aria-current="true"] {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .sample-card img {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--bg-well);
+    }
+    .sample-card span {
+      padding: 7px 8px 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    /* Result Sheet */
+    .result-empty {
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px 20px;
+      color: var(--ink-secondary);
+      gap: 10px;
+    }
+    .result-empty-mark {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--bg-well);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+    }
+    .result-empty h2 {
+      margin: 4px 0 0;
+      font-family: var(--font-serif);
+      font-size: 1.35rem;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    .result-empty p { margin: 0; max-width: 38ch; font-size: 0.9rem; }
+
+    /* Loading skeleton */
+    .skeleton-wrap { display: grid; gap: 14px; padding: 8px 0; }
+    .skel {
+      background: linear-gradient(90deg, var(--bg-well) 25%, #FAF6F0 50%, var(--bg-well) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.25s infinite linear;
+      border-radius: 10px;
+    }
+    @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .skel { animation: none; }
+      * { transition-duration: 0.01ms !important; }
+    }
+
+    .dish-header {
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-well);
+      color: var(--ink-secondary);
+    }
+    .badge-live { background: var(--herb-soft); border-color: #B4DCC5; color: var(--herb); }
+    .badge-demo { background: var(--saffron-soft); border-color: #EAD3A5; color: var(--saffron); }
+    .badge-origin { background: var(--bg-canvas); color: var(--ink-secondary); }
+    .dish-title {
+      margin: 0 0 2px;
+      font-family: var(--font-serif);
+      font-size: clamp(1.6rem, 3vw, 2.15rem);
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+    }
+    .dish-en {
+      margin: 0 0 10px;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      font-style: italic;
+    }
+    .dish-desc {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+
+    /* Nutrition block */
+    .nutrition-block {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+    }
+    .cal-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .cal-value {
+      font-family: var(--font-serif);
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .cal-unit {
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-left: 4px;
+    }
+    .serving-tag {
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .macro-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--border);
+      margin-bottom: 12px;
+    }
+    .macro-seg-p { background: var(--accent); }
+    .macro-seg-c { background: var(--saffron); }
+    .macro-seg-f { background: var(--herb); }
+
+    .macro-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 480px) {
+      .macro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .macro-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .macro-item .label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+    .macro-item .swatch { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+    .macro-item .num {
+      font-size: 1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .disclaimer {
+      margin: 10px 0 0;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+
+    /* Lists */
+    .result-section { margin-top: 18px; }
+    .result-section h3 {
+      margin: 0 0 10px;
+      font-size: 0.84rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+    .ingredient-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--border);
+    }
+    .ingredient-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 8px 2px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .ingredient-list .qty {
+      color: var(--ink-muted);
+      font-size: 0.83rem;
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .allergen-tag {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--saffron-soft);
+      color: #6B4104;
+      border: 1px solid #EAD3A5;
+    }
+    .query-chip {
+      font-size: 0.76rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-well);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+    }
+
+    /* Action Links */
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .action-grid { grid-template-columns: 1fr; }
+    }
+    .source-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+    }
+    .source-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      text-decoration: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .source-link:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .source-link strong { display: block; font-size: 0.86rem; color: var(--ink); line-height: 1.3; }
+    .source-link span { display: block; font-size: 0.76rem; color: var(--ink-muted); }
+
+    /* History */
+    .history-wrap { margin-top: 24px; }
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .history-head h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.25rem;
+      letter-spacing: -0.015em;
+    }
+    .history-empty {
+      padding: 18px;
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border-strong);
+      color: var(--ink-muted);
+      font-size: 0.88rem;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.5);
+    }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 12px;
+    }
+    .history-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 9px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+    }
+    .history-open {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+    }
+    .history-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--bg-well);
+    }
+    .history-info { min-width: 0; }
+    .history-info strong {
+      display: block;
+      font-size: 0.88rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-info span {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .history-del {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .history-del:hover { background: var(--danger-soft); color: var(--danger); }
+
+    /* Footer */
+    footer {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 16px 32px;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+
+    /* Dialog Modals */
+    dialog {
+      width: min(92vw, 460px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0;
+      background: var(--bg-surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-md);
+    }
+    dialog::backdrop {
+      background: rgba(31, 27, 24, 0.48);
+      backdrop-filter: blur(2px);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.25rem;
+    }
+    .modal-body { padding: 18px 20px; display: grid; gap: 14px; }
+    .modal-body p { margin: 0; font-size: 0.88rem; color: var(--ink-secondary); }
+    .field-label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 6px; }
+    .input-group { display: flex; gap: 8px; }
+    .text-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.86rem;
+    }
+    .modal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-canvas);
+      border-bottom-left-radius: var(--radius-lg);
+      border-bottom-right-radius: var(--radius-lg);
+      flex-wrap: wrap;
+    }
+    .install-steps {
+      display: grid;
+      gap: 10px;
+    }
+    .install-card {
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+    }
+    .install-card strong { display: block; font-size: 0.86rem; margin-bottom: 4px; color: var(--ink); }
+    .install-card ol { margin: 0; padding-left: 18px; font-size: 0.83rem; color: var(--ink-secondary); display: grid; gap: 2px; }
+
+    /* Toast */
+    .toast-region {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 60;
+      display: grid;
+      gap: 8px;
+      width: min(92vw, 420px);
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--ink);
+      color: #FAF7F2;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+    }
+    .toast.error { background: #8E1B1B; }
+    .toast.ok { background: #1B5439; }
+    .toast.warn { background: #7B4A05; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="./" class="brand" aria-label="FoodLens AI Trang chủ">
+        <img src="./icons/icon-192.png" alt="Logo FoodLens AI" class="brand-mark" width="34" height="34" />
+        <span>
+          <span class="brand-title">FoodLens AI</span>
+          <span class="brand-sub">Nhận diện món ăn &amp; Dinh dưỡng</span>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="segmented" role="group" aria-label="Chọn chế độ phân tích">
+          <button type="button" class="seg-btn" id="modeDemoBtn" data-mode="demo" aria-pressed="false">Chế độ Mẫu</button>
+          <button type="button" class="seg-btn" id="modeLiveBtn" data-mode="live" aria-pressed="true">AI Live</button>
+        </div>
+
+        <button type="button" class="btn btn-sm" id="openKeyBtn" aria-haspopup="dialog">
+          <span class="key-dot" id="keyStatusDot" aria-hidden="true"></span>
+          <span>API Key</span>
+        </button>
+
+        <button type="button" class="btn btn-sm btn-primary" id="installAppBtn" hidden>Cài App</button>
+        <button type="button" class="btn btn-sm" id="openInstallGuideBtn" aria-haspopup="dialog">Cài đặt</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <h1>Quét món ăn, nắm trọn dinh dưỡng</h1>
+      <p>Chụp trực tiếp bằng camera, tải hoặc dán ảnh món ăn (<kbd>Ctrl+V</kbd>). Kết nối Gemini 2.5 Flash kèm Google Search để đối chiếu nguyên liệu, ước tính calo và nguồn bài viết thực tế.</p>
+    </section>
+
+    <div class="workspace">
+      <!-- Left Column: Capture Studio -->
+      <section class="panel" aria-label="Khu vực chụp và tải ảnh món ăn">
+        <div class="tabs" role="tablist" aria-label="Nguồn ảnh">
+          <button type="button" role="tab" class="tab-btn" id="tabUpload" aria-selected="true" aria-controls="panelUpload">
+            Tải / Dán ảnh
+          </button>
+          <button type="button" role="tab" class="tab-btn" id="tabCamera" aria-selected="false" aria-controls="panelCamera">
+            Camera trực tiếp
+          </button>
+        </div>
+
+        <!-- Upload Panel -->
+        <div id="panelUpload" role="tabpanel" aria-labelledby="tabUpload">
+          <input type="file" id="fileInput" accept="image/*" class="sr-only" aria-label="Chọn tệp ảnh món ăn" />
+          <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Nhấn hoặc kéo thả ảnh món ăn vào đây">
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <strong>Chọn hoặc kéo thả ảnh món ăn</strong>
+            <span>Hỗ trợ JPG, PNG, WebP (tối đa 15 MB)</span>
+            <span class="paste-hint">Mẹo: dán ảnh nhanh bằng <kbd>Ctrl+V</kbd></span>
+          </div>
+        </div>
+
+        <!-- Camera Panel -->
+        <div id="panelCamera" role="tabpanel" aria-labelledby="tabCamera" hidden>
+          <div class="viewfinder">
+            <video id="cameraVideo" autoplay playsinline muted></video>
+            <div class="vf-guides" aria-hidden="true">
+              <span class="vf-tl"></span><span class="vf-tr"></span>
+              <span class="vf-bl"></span><span class="vf-br"></span>
+            </div>
+            <div class="vf-placeholder" id="cameraPlaceholder">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              <span>Nhấn <strong>Bật camera</strong> để quét món ăn trực tiếp trên thiết bị.</span>
+            </div>
+          </div>
+          <div class="camera-controls">
+            <button type="button" class="btn btn-primary" id="startCamBtn">Bật camera</button>
+            <button type="button" class="btn" id="flipCamBtn" disabled>Đổi cam trước/sau</button>
+            <button type="button" class="btn btn-primary" id="captureBtn" hidden>Chụp ảnh</button>
+            <button type="button" class="btn btn-ghost" id="stopCamBtn" hidden>Tắt</button>
+          </div>
+        </div>
+
+        <div id="inputNotice" class="notice" hidden role="status"></div>
+
+        <!-- Preview Stage -->
+        <div class="preview-stage" id="previewStage" hidden>
+          <div class="preview-media">
+            <img id="previewImg" alt="Ảnh món ăn đã chọn" />
+            <span class="preview-meta" id="previewMeta"></span>
+          </div>
+          <div class="preview-bar">
+            <button type="button" class="btn btn-primary" id="analyzeBtn">Phân tích món ăn</button>
+            <button type="button" class="btn" id="clearPreviewBtn">Chọn ảnh khác</button>
+          </div>
+        </div>
+
+        <!-- Sample Strip -->
+        <div class="section-label">
+          <h2>Ảnh mẫu dùng ngay</h2>
+          <span>Offline 100%</span>
+        </div>
+        <div class="sample-grid" id="sampleGrid">
+          <button type="button" class="sample-card" data-sample="pho-bo">
+            <img src="./assets/pho-bo.jpg" alt="Phở Bò Tái Nạm" width="800" height="600" />
+            <span>Phở Bò Tái Nạm</span>
+          </button>
+          <button type="button" class="sample-card" data-sample="banh-mi">
+            <img src="./assets/banh-mi.jpg" alt="Bánh Mì Đặc Biệt" width="800" height="600" />
+            <span>Bánh Mì Đặc Biệt</span>
+          </button>
+          <button type="button" class="sample-card" data-sample="com-tam">
+            <img src="./assets/com-tam.jpg" alt="Cơm Tấm Sườn Bì Chả" width="800" height="600" />
+            <span>Cơm Tấm Sườn Bì Chả</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Dish Intelligence Sheet -->
+      <section class="panel" id="resultPanel" aria-label="Kết quả phân tích món ăn" aria-live="polite">
+        <div class="result-empty" id="resultEmpty">
+          <div class="result-empty-mark" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </div>
+          <h2>Sẵn sàng phân tích</h2>
+          <p>Chọn một trong ba món mẫu bên trái để xem thử ngay, hoặc chuyển sang <strong>AI Live</strong> để nhận diện bất kỳ món ăn nào bằng Gemini.</p>
+        </div>
+
+        <div id="resultLoading" class="skeleton-wrap" hidden>
+          <div class="skel" style="height: 22px; width: 42%;"></div>
+          <div class="skel" style="height: 36px; width: 78%;"></div>
+          <div class="skel" style="height: 16px; width: 100%;"></div>
+          <div class="skel" style="height: 16px; width: 88%;"></div>
+          <div class="skel" style="height: 120px; width: 100%; margin-top: 6px;"></div>
+          <div class="skel" style="height: 96px; width: 100%;"></div>
+        </div>
+
+        <div id="resultNotice" class="notice" hidden role="alert"></div>
+        <article id="resultContent" hidden></article>
+      </section>
+    </div>
+
+    <!-- Scan History -->
+    <section class="history-wrap" aria-label="Lịch sử quét món ăn">
+      <div class="history-head">
+        <h2>Lịch sử quét</h2>
+        <button type="button" class="btn btn-sm btn-danger" id="clearHistoryBtn" hidden>Xóa lịch sử</button>
+      </div>
+      <div id="historyEmpty" class="history-empty">Chưa có món nào được lưu. Kết quả phân tích sẽ tự động lưu tại trình duyệt này (tối đa 12 món).</div>
+      <div id="historyGrid" class="history-grid" hidden></div>
+    </section>
+  </main>
+
+  <footer>
+    FoodLens AI PWA &middot; Mặc định gọi máy chủ trung gian Netlify (giấu <code>GEMINI_API_KEY</code>); khóa cá nhân nếu nhập chỉ lưu trong <code>localStorage</code> và không bị cache bởi Service Worker.
+  </footer>
+
+  <!-- API Key Dialog -->
+  <dialog id="keyModal" aria-labelledby="keyModalTitle">
+    <form method="dialog" id="keyForm">
+      <div class="modal-head">
+        <h2 id="keyModalTitle">Cấu hình Gemini API Key</h2>
+        <button type="button" class="btn btn-sm btn-ghost" data-close="keyModal" aria-label="Đóng">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <p>Mặc định <strong>AI Live</strong> gọi qua Netlify Function (<code>GEMINI_API_KEY</code> ẩn trên máy chủ). Khóa cá nhân dưới đây chỉ dùng dự phòng khi proxy trả 404/503 và chỉ lưu trên máy bạn (<code>localStorage</code>).</p>
+        <div>
+          <label for="apiKeyInput" class="field-label">Gemini API Key</label>
+          <div class="input-group">
+            <input type="password" id="apiKeyInput" class="text-input" placeholder="Dán API Key từ Google AI Studio" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn btn-sm" id="toggleKeyVisBtn" aria-label="Hiện hoặc ẩn API Key">Hiện</button>
+          </div>
+          <div id="keyModalError" class="notice error" hidden role="alert"></div>
+        </div>
+        <p>Chưa có khóa? Lấy miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color: var(--accent); font-weight: 600;">Google AI Studio</a>.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-sm btn-danger" id="deleteKeyBtn">Xóa key</button>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-sm" data-close="keyModal">Hủy</button>
+          <button type="submit" class="btn btn-sm btn-primary" id="saveKeyBtn">Lưu &amp; Bật AI Live</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Install Guide Dialog -->
+  <dialog id="installModal" aria-labelledby="installModalTitle">
+    <div class="modal-head">
+      <h2 id="installModalTitle">Cài FoodLens AI như App</h2>
+      <button type="button" class="btn btn-sm btn-ghost" data-close="installModal" aria-label="Đóng">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <p>Ứng dụng chạy độc lập toàn màn hình trên điện thoại và máy tính, hỗ trợ mở giao diện và xem mẫu cả khi ngoại tuyến.</p>
+      <div id="installDirectWrap" hidden>
+        <button type="button" class="btn btn-primary" id="installFromModalBtn" style="width: 100%;">Cài đặt ngay lên thiết bị</button>
+      </div>
+      <div class="install-steps">
+        <div class="install-card">
+          <strong>iPhone / iPad (Safari)</strong>
+          <ol>
+            <li>Mở trang bằng trình duyệt <strong>Safari</strong>.</li>
+            <li>Nhấn nút <strong>Chia sẻ</strong> (ô vuông có mũi tên lên).</li>
+            <li>Chọn <strong>Thêm vào Màn hình chính</strong> (Add to Home Screen) &rarr; <strong>Thêm</strong>.</li>
+          </ol>
+        </div>
+        <div class="install-card">
+          <strong>Android (Chrome / Edge)</strong>
+          <ol>
+            <li>Nhấn nút <strong>Cài App</strong> trên thanh tiêu đề (hoặc menu <strong>&#8942;</strong>).</li>
+            <li>Chọn <strong>Cài đặt ứng dụng</strong> / <strong>Thêm vào màn hình chính</strong>.</li>
+          </ol>
+        </div>
+        <div class="install-card">
+          <strong>Máy tính (Chrome / Edge)</strong>
+          <ol>
+            <li>Nhấn biểu tượng <strong>Cài đặt</strong> ở cuối thanh địa chỉ.</li>
+            <li>Xác nhận <strong>Cài đặt</strong> để mở FoodLens AI trong cửa sổ riêng.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span style="font-size: 0.78rem; color: var(--ink-muted);" id="standaloneStatus"></span>
+      <button type="button" class="btn btn-sm btn-primary" data-close="installModal">Đã hiểu</button>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toastRegion" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEYS = {
+        apiKey: 'foodlens_gemini_api_key',
+        history: 'foodlens_history_v1',
+        mode: 'foodlens_mode_v1',
+      };
+      const MAX_FILE_BYTES = 15 * 1024 * 1024;
+      const MAX_HISTORY = 12;
+      const PROXY_ENDPOINT = '/.netlify/functions/analyze';
+      const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+
+      // Authoritative offline sample dataset (public Wikipedia/USDA reference links only).
+      const SAMPLE_DISHES = {
+        'pho-bo': {
+          id: 'pho-bo',
+          src: './assets/pho-bo.jpg',
+          dishName: 'Phở Bò Tái Nạm',
+          englishName: 'Vietnamese Rare Beef & Brisket Noodle Soup',
+          origin: 'Miền Bắc, Việt Nam',
+          confidence: 'Mẫu chuẩn offline',
+          description: 'Bát phở truyền thống với bánh phở gạo mềm, thịt bò tái mềm hồng và nạm bò chín thơm, chan nước dùng xương bò ninh cùng quế, hồi, thảo quả và gừng nướng.',
+          servingSize: '1 tô tiêu chuẩn (~520 g)',
+          calories: 460,
+          proteinG: 31,
+          carbsG: 56,
+          fatG: 12,
+          fiberG: 3,
+          ingredients: [
+            { name: 'Bánh phở tươi', amount: '160 g' },
+            { name: 'Thịt bò tái & nạm', amount: '110 g' },
+            { name: 'Nước dùng xương bò thảo mộc', amount: '350 ml' },
+            { name: 'Hành lá, ngò gai, húng quế, giá đỗ', amount: '45 g' },
+            { name: 'Chanh tươi & ớt lát', amount: '15 g' },
+          ],
+          allergens: ['Đậu nành (tương đen nếu dùng)', 'Gluten (nếu nước tương chứa lúa mì)'],
+          sources: [
+            { title: 'Wikipedia — Phở', url: 'https://vi.wikipedia.org/wiki/Ph%E1%BB%9F' },
+            { title: 'Wikipedia (EN) — Pho', url: 'https://en.wikipedia.org/wiki/Pho' },
+            { title: 'USDA FoodData Central', url: 'https://fdc.nal.usda.gov/' },
+          ],
+          searchQueries: ['Phở bò tái nạm calo', 'cách nấu phở bò chuẩn vị'],
+        },
+        'banh-mi': {
+          id: 'banh-mi',
+          src: './assets/banh-mi.jpg',
+          dishName: 'Bánh Mì Đặc Biệt',
+          englishName: 'Vietnamese Pork & Pate Baguette',
+          origin: 'Việt Nam',
+          confidence: 'Mẫu chuẩn offline',
+          description: 'Ổ bánh mì vỏ giòn rụm kẹp thịt nướng/thịt nguội, patê gan béo mịn, bơ trứng, đồ chua cà rốt củ cải, dưa leo và rau mùi tươi cân bằng vị.',
+          servingSize: '1 ổ tiêu chuẩn (~240 g)',
+          calories: 510,
+          proteinG: 22,
+          carbsG: 58,
+          fatG: 21,
+          fiberG: 4,
+          ingredients: [
+            { name: 'Bánh mì Việt Nam', amount: '1 ổ (~95 g)' },
+            { name: 'Thịt heo nướng & chả', amount: '75 g' },
+            { name: 'Patê gan & bơ trứng', amount: '28 g' },
+            { name: 'Đồ chua (cà rốt, củ cải trắng)', amount: '35 g' },
+            { name: 'Dưa leo, ngò rí, ớt tươi', amount: '30 g' },
+          ],
+          allergens: ['Gluten (bột mì)', 'Trứng (bơ/mayonnaise)', 'Đậu nành (nước tương)'],
+          sources: [
+            { title: 'Wikipedia — Bánh mì Việt Nam', url: 'https://vi.wikipedia.org/wiki/B%C3%A1nh_m%C3%AC_Vi%E1%BB%87t_Nam' },
+            { title: 'Wikipedia (EN) — Bánh mì', url: 'https://en.wikipedia.org/wiki/B%C3%A1nh_m%C3%AC' },
+            { title: 'USDA FoodData Central', url: 'https://fdc.nal.usda.gov/' },
+          ],
+          searchQueries: ['Bánh mì đặc biệt bao nhiêu calo', 'cách làm bánh mì thịt nướng'],
+        },
+        'com-tam': {
+          id: 'com-tam',
+          src: './assets/com-tam.jpg',
+          dishName: 'Cơm Tấm Sườn Bì Chả',
+          englishName: 'Broken Rice with Grilled Pork Chop, Pork Skin & Egg Meatloaf',
+          origin: 'Miền Nam, Việt Nam',
+          confidence: 'Mẫu chuẩn offline',
+          description: 'Món cơm tấm đặc trưng Sài Gòn gồm hạt gạo tấm dẻo rưới mỡ hành, sườn heo ướp mật ong nướng thơm, bì thính, chả trứng hấp nấm mèo ăn kèm đồ chua và nước mắm chua ngọt.',
+          servingSize: '1 đĩa đầy đủ (~430 g)',
+          calories: 690,
+          proteinG: 34,
+          carbsG: 78,
+          fatG: 26,
+          fiberG: 4,
+          ingredients: [
+            { name: 'Cơm gạo tấm nấu chín', amount: '200 g' },
+            { name: 'Sườn heo nướng mật ong', amount: '120 g' },
+            { name: 'Chả trứng hấp nấm mèo', amount: '65 g' },
+            { name: 'Bì heo trộn thính', amount: '40 g' },
+            { name: 'Mỡ hành, đồ chua, dưa leo, cà chua', amount: '60 g' },
+            { name: 'Nước mắm chua ngọt', amount: '25 ml' },
+          ],
+          allergens: ['Trứng', 'Cá (nước mắm)', 'Đậu phộng/Đậu nành (tùy sốt ướp)'],
+          sources: [
+            { title: 'Wikipedia — Cơm tấm', url: 'https://vi.wikipedia.org/wiki/C%C6%A1m_t%E1%BA%A5m' },
+            { title: 'Wikipedia (EN) — Cơm tấm', url: 'https://en.wikipedia.org/wiki/C%C6%A1m_t%E1%BA%A5m' },
+            { title: 'USDA FoodData Central', url: 'https://fdc.nal.usda.gov/' },
+          ],
+          searchQueries: ['Cơm tấm sườn bì chả bao nhiêu calo', 'cách ướp sườn cơm tấm ngon'],
+        },
+      };
+
+      const state = {
+        mode: loadStorage(STORAGE_KEYS.mode) === 'demo' ? 'demo' : 'live',
+        apiKey: loadStorage(STORAGE_KEYS.apiKey) || '',
+        proxyAvailable: null,
+        activeTab: 'upload',
+        currentImage: null, // { dataUrl, mimeType, label, sampleId? }
+        stream: null,
+        facingMode: 'environment',
+        deferredPrompt: null,
+        history: loadHistory(),
+        clearHistoryConfirmTimer: null,
+        isAnalyzing: false,
+      };
+
+      const el = {
+        modeDemoBtn: document.getElementById('modeDemoBtn'),
+        modeLiveBtn: document.getElementById('modeLiveBtn'),
+        openKeyBtn: document.getElementById('openKeyBtn'),
+        keyStatusDot: document.getElementById('keyStatusDot'),
+        installAppBtn: document.getElementById('installAppBtn'),
+        openInstallGuideBtn: document.getElementById('openInstallGuideBtn'),
+        tabUpload: document.getElementById('tabUpload'),
+        tabCamera: document.getElementById('tabCamera'),
+        panelUpload: document.getElementById('panelUpload'),
+        panelCamera: document.getElementById('panelCamera'),
+        fileInput: document.getElementById('fileInput'),
+        dropzone: document.getElementById('dropzone'),
+        cameraVideo: document.getElementById('cameraVideo'),
+        cameraPlaceholder: document.getElementById('cameraPlaceholder'),
+        startCamBtn: document.getElementById('startCamBtn'),
+        flipCamBtn: document.getElementById('flipCamBtn'),
+        captureBtn: document.getElementById('captureBtn'),
+        stopCamBtn: document.getElementById('stopCamBtn'),
+        inputNotice: document.getElementById('inputNotice'),
+        previewStage: document.getElementById('previewStage'),
+        previewImg: document.getElementById('previewImg'),
+        previewMeta: document.getElementById('previewMeta'),
+        analyzeBtn: document.getElementById('analyzeBtn'),
+        clearPreviewBtn: document.getElementById('clearPreviewBtn'),
+        sampleGrid: document.getElementById('sampleGrid'),
+        resultPanel: document.getElementById('resultPanel'),
+        resultEmpty: document.getElementById('resultEmpty'),
+        resultLoading: document.getElementById('resultLoading'),
+        resultNotice: document.getElementById('resultNotice'),
+        resultContent: document.getElementById('resultContent'),
+        clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+        historyEmpty: document.getElementById('historyEmpty'),
+        historyGrid: document.getElementById('historyGrid'),
+        keyModal: document.getElementById('keyModal'),
+        keyForm: document.getElementById('keyForm'),
+        apiKeyInput: document.getElementById('apiKeyInput'),
+        toggleKeyVisBtn: document.getElementById('toggleKeyVisBtn'),
+        keyModalError: document.getElementById('keyModalError'),
+        deleteKeyBtn: document.getElementById('deleteKeyBtn'),
+        installModal: document.getElementById('installModal'),
+        installDirectWrap: document.getElementById('installDirectWrap'),
+        installFromModalBtn: document.getElementById('installFromModalBtn'),
+        standaloneStatus: document.getElementById('standaloneStatus'),
+        toastRegion: document.getElementById('toastRegion'),
+      };
+
+      function loadStorage(key) {
+        try { return localStorage.getItem(key); } catch { return null; }
+      }
+
+      function saveStorage(key, value) {
+        try {
+          if (value === null || value === '') localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function loadHistory() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || '[]');
+          return Array.isArray(parsed) ? parsed.slice(0, MAX_HISTORY) : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function showToast(message, variant = 'info') {
+        const toast = document.createElement('div');
+        toast.className = 'toast' + (variant !== 'info' ? ' ' + variant : '');
+        toast.textContent = message;
+        el.toastRegion.appendChild(toast);
+        setTimeout(() => { toast.remove(); }, 3400);
+      }
+
+      function setNotice(target, message, variant = 'info') {
+        if (!message) {
+          target.hidden = true;
+          target.textContent = '';
+          return;
+        }
+        target.className = 'notice' + (variant !== 'info' ? ' ' + variant : '');
+        target.textContent = message;
+        target.hidden = false;
+      }
+
+      function createEl(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function sanitizeHttpUrl(rawUrl) {
+        if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+        try {
+          const parsed = new URL(rawUrl.trim());
+          if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+            return parsed.href;
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      }
+
+      function updateModeUI() {
+        const isLive = state.mode === 'live';
+        el.modeDemoBtn.setAttribute('aria-pressed', String(!isLive));
+        el.modeLiveBtn.setAttribute('aria-pressed', String(isLive));
+        el.keyStatusDot.classList.toggle('ready', Boolean(state.apiKey) || state.proxyAvailable === true);
+      }
+
+      function setMode(nextMode) {
+        state.mode = nextMode === 'live' ? 'live' : 'demo';
+        saveStorage(STORAGE_KEYS.mode, state.mode);
+        updateModeUI();
+        if (state.mode === 'live' && state.proxyAvailable === false && !state.apiKey) {
+          showToast('Proxy chưa sẵn sàng; hãy nhập Gemini API Key để phân tích trực tiếp.', 'warn');
+        }
+      }
+
+      function switchInputTab(tab) {
+        state.activeTab = tab;
+        const isUpload = tab === 'upload';
+        el.tabUpload.setAttribute('aria-selected', String(isUpload));
+        el.tabCamera.setAttribute('aria-selected', String(!isUpload));
+        el.panelUpload.hidden = !isUpload;
+        el.panelCamera.hidden = isUpload;
+        setNotice(el.inputNotice, '');
+        if (isUpload) stopCamera();
+      }
+
+      function stopCamera() {
+        if (state.stream) {
+          state.stream.getTracks().forEach((track) => track.stop());
+          state.stream = null;
+        }
+        el.cameraVideo.srcObject = null;
+        el.cameraVideo.classList.remove('mirrored');
+        el.cameraPlaceholder.hidden = false;
+        el.startCamBtn.hidden = false;
+        el.flipCamBtn.disabled = true;
+        el.captureBtn.hidden = true;
+        el.stopCamBtn.hidden = true;
+      }
+
+      async function startCamera() {
+        setNotice(el.inputNotice, '');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setNotice(
+            el.inputNotice,
+            'Trình duyệt hoặc kết nối hiện tại không hỗ trợ camera trực tiếp (cần HTTPS hoặc localhost). Bạn hãy chuyển sang tab Tải / Dán ảnh hoặc chọn món mẫu.',
+            'error'
+          );
+          return;
+        }
+        stopCamera();
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } },
+            audio: false,
+          });
+          state.stream = stream;
+          el.cameraVideo.srcObject = stream;
+          el.cameraVideo.classList.toggle('mirrored', state.facingMode === 'user');
+          el.cameraPlaceholder.hidden = true;
+          el.startCamBtn.hidden = true;
+          el.flipCamBtn.disabled = false;
+          el.captureBtn.hidden = false;
+          el.stopCamBtn.hidden = false;
+        } catch (err) {
+          const code = err && err.name ? err.name : '';
+          let msg = 'Không thể mở camera. Vui lòng kiểm tra quyền truy cập hoặc dùng tab Tải / Dán ảnh.';
+          if (code === 'NotAllowedError' || code === 'PermissionDeniedError') {
+            msg = 'Bạn chưa cấp quyền camera cho trang web. Hãy mở quyền camera trong trình duyệt hoặc tải/dán ảnh.';
+          } else if (code === 'NotFoundError' || code === 'DevicesNotFoundError') {
+            msg = 'Thiết bị không có camera khả dụng. Hãy dùng tab Tải / Dán ảnh hoặc chọn món mẫu.';
+          }
+          setNotice(el.inputNotice, msg, 'error');
+        }
+      }
+
+      async function flipCamera() {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        await startCamera();
+      }
+
+      function captureFrame() {
+        if (!state.stream || !el.cameraVideo.videoWidth) {
+          showToast('Camera chưa sẵn sàng, vui lòng thử lại.', 'warn');
+          return;
+        }
+        const video = el.cameraVideo;
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        const ctx = canvas.getContext('2d');
+        if (state.facingMode === 'user') {
+          ctx.translate(canvas.width, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        setPreview({
+          dataUrl,
+          mimeType: 'image/jpeg',
+          label: `Ảnh camera · ${canvas.width}×${canvas.height}`,
+          sampleId: null,
+        });
+        stopCamera();
+        showToast('Đã chụp ảnh món ăn. Nhấn Phân tích món ăn để bắt đầu.', 'ok');
+      }
+
+      function markActiveSample(sampleId) {
+        el.sampleGrid.querySelectorAll('.sample-card').forEach((btn) => {
+          btn.setAttribute('aria-current', btn.dataset.sample === sampleId ? 'true' : 'false');
+        });
+      }
+
+      function setPreview(imgObj) {
+        state.currentImage = imgObj;
+        if (!imgObj) {
+          el.previewStage.hidden = true;
+          el.previewImg.removeAttribute('src');
+          el.previewMeta.textContent = '';
+          markActiveSample(null);
+          return;
+        }
+        el.previewImg.src = imgObj.dataUrl;
+        el.previewMeta.textContent = imgObj.label;
+        el.previewStage.hidden = false;
+        markActiveSample(imgObj.sampleId || null);
+      }
+
+      function handleImageFile(file, sourceLabel = 'Ảnh tải lên') {
+        if (!file) return;
+        setNotice(el.inputNotice, '');
+        if (!file.type || !file.type.startsWith('image/')) {
+          setNotice(el.inputNotice, 'Tệp không hợp lệ. Vui lòng chọn ảnh JPG, PNG hoặc WebP.', 'error');
+          return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+          setNotice(el.inputNotice, 'Ảnh vượt quá 15 MB. Hãy chọn ảnh nhỏ hơn.', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const kb = Math.max(1, Math.round(file.size / 1024));
+          setPreview({
+            dataUrl: String(reader.result),
+            mimeType: file.type,
+            label: `${sourceLabel} · ${kb} KB`,
+            sampleId: null,
+          });
+          setNotice(el.inputNotice, 'Đã nạp ảnh. Nhấn "Phân tích món ăn" để nhận diện.', 'ok');
+        };
+        reader.onerror = () => {
+          setNotice(el.inputNotice, 'Không đọc được tệp ảnh. Vui lòng thử lại.', 'error');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function resizeImageData(sourceUrl, maxDim = 1024, quality = 0.82) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+            const width = Math.max(1, Math.round(img.naturalWidth * ratio));
+            const height = Math.max(1, Math.round(img.naturalHeight * ratio));
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({
+              dataUrl,
+              base64: dataUrl.split(',')[1],
+              mimeType: 'image/jpeg',
+            });
+          };
+          img.onerror = () => reject(new Error('Không xử lý được ảnh đầu vào.'));
+          img.src = sourceUrl;
+        });
+      }
+
+      function extractSafeSources(candidate) {
+        const chunks = candidate?.groundingMetadata?.groundingChunks;
+        const seen = new Set();
+        const sources = [];
+        if (Array.isArray(chunks)) {
+          for (const chunk of chunks) {
+            const web = chunk?.web;
+            const safeUrl = sanitizeHttpUrl(web?.uri);
+            if (!safeUrl || seen.has(safeUrl)) continue;
+            seen.add(safeUrl);
+            const title = (typeof web?.title === 'string' && web.title.trim())
+              ? web.title.trim()
+              : new URL(safeUrl).hostname;
+            sources.push({ title, url: safeUrl });
+          }
+        }
+        return sources;
+      }
+
+      function parseDishResponse(rawText, candidate) {
+        const sources = extractSafeSources(candidate);
+        const queries = Array.isArray(candidate?.groundingMetadata?.webSearchQueries)
+          ? candidate.groundingMetadata.webSearchQueries.filter((q) => typeof q === 'string' && q.trim()).slice(0, 4)
+          : [];
+
+        let cleaned = String(rawText || '').trim();
+        const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        if (fenceMatch) cleaned = fenceMatch[1].trim();
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        let obj = null;
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          try {
+            obj = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+          } catch {
+            obj = null;
+          }
+        }
+
+        const num = (v) => {
+          const n = Number(String(v ?? '').replace(/[^\d.]/g, ''));
+          return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+        };
+
+        if (obj && typeof obj === 'object') {
+          const ingredients = Array.isArray(obj.ingredients)
+            ? obj.ingredients.slice(0, 14).map((item) => {
+                if (typeof item === 'string') return { name: item, amount: '' };
+                return {
+                  name: String(item?.name || '').trim(),
+                  amount: String(item?.amount || '').trim(),
+                };
+              }).filter((item) => item.name)
+            : [];
+
+          const allergens = Array.isArray(obj.allergens)
+            ? obj.allergens.map((a) => String(a || '').trim()).filter(Boolean).slice(0, 8)
+            : [];
+
+          return {
+            dishName: String(obj.dishName || obj.name || 'Món ăn chưa rõ tên').trim(),
+            englishName: String(obj.englishName || '').trim(),
+            origin: String(obj.origin || 'Đang xác minh').trim(),
+            confidence: String(obj.confidence || 'Ước tính AI').trim(),
+            description: String(obj.description || '').trim(),
+            servingSize: String(obj.servingSize || '1 khẩu phần ước tính').trim(),
+            calories: num(obj.calories),
+            proteinG: num(obj.proteinG),
+            carbsG: num(obj.carbsG),
+            fatG: num(obj.fatG),
+            fiberG: num(obj.fiberG),
+            ingredients,
+            allergens,
+            sources,
+            searchQueries: queries,
+            mode: 'live',
+          };
+        }
+
+        // Graceful readable fallback if Gemini responds with plain prose.
+        return {
+          dishName: 'Kết quả nhận diện AI',
+          englishName: '',
+          origin: 'Gemini 2.5 Flash',
+          confidence: 'Văn bản thô',
+          description: String(rawText || 'Không nhận được dữ liệu phân tích.').trim().slice(0, 900),
+          servingSize: 'Chưa tách định lượng',
+          calories: 0,
+          proteinG: 0,
+          carbsG: 0,
+          fatG: 0,
+          fiberG: 0,
+          ingredients: [],
+          allergens: [],
+          sources,
+          searchQueries: queries,
+          mode: 'live',
+        };
+      }
+
+      async function callDirectGemini(prepared) {
+        const prompt = [
+          'Bạn là chuyên gia ẩm thực và dinh dưỡng Việt Nam. Hãy phân tích bức ảnh món ăn này và tra cứu Google Search để đảm bảo tên món, nguyên liệu và dinh dưỡng sát thực tế.',
+          'Trả về DUY NHẤT một khối JSON hợp lệ (không thêm chữ ngoài JSON nếu có thể) theo cấu trúc sau:',
+          '{',
+          '  "dishName": "Tên món bằng tiếng Việt",',
+          '  "englishName": "English name",',
+          '  "origin": "Vùng miền / Quốc gia",',
+          '  "confidence": "Cao / Trung bình / Thấp",',
+          '  "description": "Mô tả ngắn 2-3 câu về món ăn",',
+          '  "servingSize": "1 khẩu phần ước tính (ví dụ: 1 tô ~450 g)",',
+          '  "calories": 450,',
+          '  "proteinG": 28,',
+          '  "carbsG": 52,',
+          '  "fatG": 14,',
+          '  "fiberG": 3,',
+          '  "ingredients": [{ "name": "Tên nguyên liệu", "amount": "Định lượng ước tính" }],',
+          '  "allergens": ["Dị ứng tiềm ẩn nếu có"]',
+          '}',
+          'Nếu ảnh không phải món ăn, vẫn trả JSON với dishName là "Không phát hiện món ăn" và mô tả rõ trong description.',
+        ].join('\n');
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 30000);
+        try {
+          const response = await fetch(GEMINI_ENDPOINT, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': state.apiKey,
+            },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: prompt },
+                    {
+                      inlineData: {
+                        mimeType: prepared.mimeType,
+                        data: prepared.base64,
+                      },
+                    },
+                  ],
+                },
+              ],
+              tools: [{ google_search: {} }],
+            }),
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            let detail = '';
+            try {
+              const errJson = await response.json();
+              detail = errJson?.error?.message || '';
+            } catch { /* ignore parse error */ }
+            if (response.status === 400 || response.status === 401 || response.status === 403) {
+              throw new Error(`API Key không hợp lệ hoặc bị giới hạn (HTTP ${response.status}). ${detail}`.trim());
+            }
+            if (response.status === 429) {
+              throw new Error('Đã vượt giới hạn lượt gọi miễn phí Gemini (HTTP 429). Vui lòng đợi ít giây rồi thử lại.');
+            }
+            throw new Error(`Lỗi máy chủ Gemini (HTTP ${response.status}). ${detail}`.trim());
+          }
+
+          const payload = await response.json();
+          const candidate = payload?.candidates?.[0];
+          const text = (candidate?.content?.parts || [])
+            .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+            .join('\n')
+            .trim();
+
+          if (!text) {
+            throw new Error('Gemini không trả về nội dung phân tích. Vui lòng thử ảnh rõ hơn.');
+          }
+          return parseDishResponse(text, candidate);
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw new Error('Quá thời gian chờ 30 giây từ Gemini API. Vui lòng kiểm tra mạng và thử lại.');
+          }
+          throw err;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function callGeminiLive(imageDataUrl) {
+        if (!navigator.onLine) {
+          throw new Error('Thiết bị đang ngoại tuyến. Hãy kết nối mạng để dùng AI Live hoặc chuyển sang Chế độ Mẫu.');
+        }
+
+        // Compress to max 1024px JPEG 0.8 to stay safely below Netlify's 6 MB payload limit.
+        const prepared = await resizeImageData(imageDataUrl, 1024, 0.8);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 30000);
+
+        let proxyRes;
+        try {
+          proxyRes = await fetch(PROXY_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              base64: prepared.base64,
+              mimeType: prepared.mimeType,
+              model: 'gemini-2.5-flash',
+              useGrounding: true,
+            }),
+            signal: controller.signal,
+          });
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw new Error('Quá thời gian chờ 30 giây từ máy chủ AI. Vui lòng kiểm tra mạng và thử lại.');
+          }
+          throw err;
+        } finally {
+          clearTimeout(timer);
+        }
+
+        if (proxyRes.ok) {
+          state.proxyAvailable = true;
+          updateModeUI();
+          const data = await proxyRes.json();
+          const rawText = typeof data?.text === 'string' && data.text.trim()
+            ? data.text
+            : JSON.stringify(data?.result || {});
+          return parseDishResponse(rawText, {
+            groundingMetadata: data?.groundingMetadata || null,
+          });
+        }
+
+        if ([404, 405, 501, 503].includes(proxyRes.status)) {
+          state.proxyAvailable = false;
+          updateModeUI();
+          if (state.apiKey) {
+            return callDirectGemini(prepared);
+          }
+          let proxyMsg = '';
+          try {
+            const errJson = await proxyRes.json();
+            proxyMsg = errJson?.error || '';
+          } catch { /* ignore parse error */ }
+          const missingKeyErr = new Error(
+            proxyMsg
+              ? `${proxyMsg} Nhập Gemini API Key cá nhân để dùng dự phòng.`
+              : `Chưa có máy chủ trung gian khả dụng (HTTP ${proxyRes.status}). Nhập Gemini API Key cá nhân để tiếp tục.`
+          );
+          missingKeyErr.needsApiKey = true;
+          throw missingKeyErr;
+        }
+
+        let errMessage = `Lỗi máy chủ AI (HTTP ${proxyRes.status}).`;
+        try {
+          const errJson = await proxyRes.json();
+          if (typeof errJson?.error === 'string' && errJson.error.trim()) {
+            errMessage = errJson.error.trim();
+          }
+        } catch { /* ignore parse error */ }
+        throw new Error(errMessage);
+      }
+
+      async function buildThumbnail(dataUrl) {
+        try {
+          const thumb = await resizeImageData(dataUrl, 160, 0.72);
+          return thumb.dataUrl;
+        } catch {
+          return dataUrl.startsWith('./') ? dataUrl : '';
+        }
+      }
+
+      async function saveHistoryEntry(result, imageDataUrl) {
+        const thumbUrl = await buildThumbnail(imageDataUrl);
+        const entry = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          savedAt: new Date().toISOString(),
+          thumbnail: thumbUrl,
+          result,
+        };
+        state.history = [entry, ...state.history].slice(0, MAX_HISTORY);
+        saveStorage(STORAGE_KEYS.history, JSON.stringify(state.history));
+        renderHistory();
+      }
+
+      function renderResult(data) {
+        el.resultEmpty.hidden = true;
+        el.resultLoading.hidden = true;
+        el.resultContent.innerHTML = '';
+
+        const header = createEl('div', 'dish-header');
+        const badgeRow = createEl('div', 'badge-row');
+        const isLive = data.mode === 'live';
+        badgeRow.appendChild(createEl('span', `badge ${isLive ? 'badge-live' : 'badge-demo'}`, isLive ? 'AI Live · Gemini' : 'Chế độ Mẫu'));
+        if (data.origin) badgeRow.appendChild(createEl('span', 'badge badge-origin', data.origin));
+        if (data.confidence) badgeRow.appendChild(createEl('span', 'badge', data.confidence));
+        header.appendChild(badgeRow);
+
+        header.appendChild(createEl('h2', 'dish-title', data.dishName));
+        if (data.englishName) header.appendChild(createEl('p', 'dish-en', data.englishName));
+        if (data.description) header.appendChild(createEl('p', 'dish-desc', data.description));
+        el.resultContent.appendChild(header);
+
+        // Nutrition Block
+        const nut = createEl('div', 'nutrition-block');
+        const calRow = createEl('div', 'cal-row');
+        const calWrap = createEl('div');
+        calWrap.appendChild(createEl('span', 'cal-value', data.calories > 0 ? data.calories.toLocaleString('vi-VN') : '—'));
+        if (data.calories > 0) calWrap.appendChild(createEl('span', 'cal-unit', 'kcal'));
+        calRow.appendChild(calWrap);
+        calRow.appendChild(createEl('span', 'serving-tag', data.servingSize || 'Khẩu phần ước tính'));
+        nut.appendChild(calRow);
+
+        const totalMacro = Math.max(0, (data.proteinG || 0) + (data.carbsG || 0) + (data.fatG || 0));
+        if (totalMacro > 0) {
+          const bar = createEl('div', 'macro-bar');
+          bar.setAttribute('role', 'img');
+          bar.setAttribute('aria-label', `Tỉ lệ đạm ${data.proteinG}g, tinh bột ${data.carbsG}g, chất béo ${data.fatG}g`);
+          const pSeg = createEl('div', 'macro-seg-p');
+          pSeg.style.width = `${(data.proteinG / totalMacro) * 100}%`;
+          const cSeg = createEl('div', 'macro-seg-c');
+          cSeg.style.width = `${(data.carbsG / totalMacro) * 100}%`;
+          const fSeg = createEl('div', 'macro-seg-f');
+          fSeg.style.width = `${(data.fatG / totalMacro) * 100}%`;
+          bar.append(pSeg, cSeg, fSeg);
+          nut.appendChild(bar);
+        }
+
+        const macroGrid = createEl('div', 'macro-grid');
+        const macros = [
+          { label: 'Đạm', val: data.proteinG, color: '#C2411D' },
+          { label: 'Tinh bột', val: data.carbsG, color: '#9A5B04' },
+          { label: 'Chất béo', val: data.fatG, color: '#236B48' },
+          { label: 'Chất xơ', val: data.fiberG, color: '#6E6358' },
+        ];
+        for (const m of macros) {
+          const card = createEl('div', 'macro-item');
+          const lbl = createEl('div', 'label');
+          const sw = createEl('span', 'swatch');
+          sw.style.background = m.color;
+          lbl.append(sw, document.createTextNode(m.label));
+          card.append(lbl, createEl('div', 'num', m.val > 0 ? `${m.val} g` : '—'));
+          macroGrid.appendChild(card);
+        }
+        nut.appendChild(macroGrid);
+        nut.appendChild(createEl('p', 'disclaimer', 'Số liệu dinh dưỡng mang tính ước tính theo khẩu phần phổ biến, không thay thế tư vấn y tế.'));
+        el.resultContent.appendChild(nut);
+
+        // Ingredients & Allergens
+        if ((Array.isArray(data.ingredients) && data.ingredients.length) || (Array.isArray(data.allergens) && data.allergens.length)) {
+          const ingSec = createEl('div', 'result-section');
+          ingSec.appendChild(createEl('h3', '', 'Nguyên liệu chính'));
+          if (data.ingredients.length) {
+            const ul = createEl('ul', 'ingredient-list');
+            for (const item of data.ingredients) {
+              const li = createEl('li');
+              li.appendChild(createEl('span', '', item.name));
+              li.appendChild(createEl('span', 'qty', item.amount || 'Tùy khẩu vị'));
+              ul.appendChild(li);
+            }
+            ingSec.appendChild(ul);
+          }
+          if (Array.isArray(data.allergens) && data.allergens.length) {
+            const tagRow = createEl('div', 'tag-row');
+            for (const alg of data.allergens) {
+              tagRow.appendChild(createEl('span', 'allergen-tag', `Lưu ý: ${alg}`));
+            }
+            ingSec.appendChild(tagRow);
+          }
+          el.resultContent.appendChild(ingSec);
+        }
+
+        // Direct Google Actions
+        const encodedDish = encodeURIComponent(data.dishName || 'món ăn Việt Nam');
+        const actionSec = createEl('div', 'result-section');
+        actionSec.appendChild(createEl('h3', '', 'Khám phá nhanh trên Google'));
+        const actionGrid = createEl('div', 'action-grid');
+        const actions = [
+          { label: 'Google Search', href: `https://www.google.com/search?q=${encodedDish}+c%C3%B4ng+th%E1%BB%A9c+dinh+d%C6%B0%E1%BB%A1ng` },
+          { label: 'Google Maps', href: `https://www.google.com/maps/search/?api=1&query=${encodedDish}+g%E1%BA%A7n+%C4%91%C3%A2y` },
+          { label: 'YouTube', href: `https://www.youtube.com/results?search_query=c%C3%A1ch+l%C3%A0m+${encodedDish}` },
+        ];
+        for (const act of actions) {
+          const a = createEl('a', 'btn btn-sm', act.label);
+          a.href = act.href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          actionGrid.appendChild(a);
+        }
+        actionSec.appendChild(actionGrid);
+        el.resultContent.appendChild(actionSec);
+
+        // Sources
+        const sourceSec = createEl('div', 'result-section');
+        sourceSec.appendChild(
+          createEl('h3', '', isLive ? 'Nguồn bài viết thực tế (Google Search Grounding)' : 'Nguồn tham khảo đối chiếu')
+        );
+        const safeSources = (Array.isArray(data.sources) ? data.sources : [])
+          .map((s) => ({ title: s?.title, url: sanitizeHttpUrl(s?.url) }))
+          .filter((s) => s.url);
+
+        if (safeSources.length) {
+          const ul = createEl('ul', 'source-list');
+          for (const src of safeSources) {
+            const li = createEl('li');
+            const a = createEl('a', 'source-link');
+            a.href = src.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            const meta = createEl('div');
+            meta.appendChild(createEl('strong', '', src.title || new URL(src.url).hostname));
+            meta.appendChild(createEl('span', '', new URL(src.url).hostname));
+            a.append(meta, createEl('span', '', '↗'));
+            li.appendChild(a);
+            ul.appendChild(li);
+          }
+          sourceSec.appendChild(ul);
+        } else {
+          sourceSec.appendChild(createEl('p', 'disclaimer', 'Google Search không đính kèm trích dẫn trang web cho lượt phân tích này. Bạn có thể mở trực tiếp nút Google Search ở trên.'));
+        }
+
+        if (Array.isArray(data.searchQueries) && data.searchQueries.length) {
+          const qRow = createEl('div', 'tag-row');
+          for (const q of data.searchQueries) {
+            qRow.appendChild(createEl('span', 'query-chip', q));
+          }
+          sourceSec.appendChild(qRow);
+        }
+        el.resultContent.appendChild(sourceSec);
+
+        el.resultContent.hidden = false;
+      }
+
+      function renderHistory() {
+        el.historyGrid.innerHTML = '';
+        const hasItems = state.history.length > 0;
+        el.historyEmpty.hidden = hasItems;
+        el.historyGrid.hidden = !hasItems;
+        el.clearHistoryBtn.hidden = !hasItems;
+        resetClearHistoryConfirm();
+
+        for (const item of state.history) {
+          const card = createEl('div', 'history-card');
+          const openBtn = createEl('button', 'history-open');
+          openBtn.type = 'button';
+          openBtn.addEventListener('click', () => {
+            setNotice(el.resultNotice, '');
+            renderResult(item.result);
+            if (item.thumbnail) {
+              setPreview({
+                dataUrl: item.thumbnail,
+                mimeType: 'image/jpeg',
+                label: `Từ lịch sử · ${item.result.mode === 'live' ? 'AI Live' : 'Mẫu'}`,
+                sampleId: item.result.id || null,
+              });
+            }
+            el.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+
+          if (item.thumbnail) {
+            const img = createEl('img', 'history-thumb');
+            img.src = item.thumbnail;
+            img.alt = item.result.dishName || 'Ảnh lịch sử';
+            img.width = 56;
+            img.height = 56;
+            openBtn.appendChild(img);
+          }
+
+          const info = createEl('div', 'history-info');
+          info.appendChild(createEl('strong', '', item.result.dishName || 'Món ăn'));
+          const timeStr = new Date(item.savedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+          const calText = item.result.calories > 0 ? `${item.result.calories} kcal · ` : '';
+          info.appendChild(createEl('span', '', `${calText}${item.result.mode === 'live' ? 'AI Live' : 'Mẫu'} · ${timeStr}`));
+          openBtn.appendChild(info);
+
+          const delBtn = createEl('button', 'history-del', '×');
+          delBtn.type = 'button';
+          delBtn.setAttribute('aria-label', `Xóa ${item.result.dishName} khỏi lịch sử`);
+          delBtn.addEventListener('click', () => {
+            state.history = state.history.filter((h) => h.id !== item.id);
+            saveStorage(STORAGE_KEYS.history, JSON.stringify(state.history));
+            renderHistory();
+            showToast('Đã xóa mục khỏi lịch sử.');
+          });
+
+          card.append(openBtn, delBtn);
+          el.historyGrid.appendChild(card);
+        }
+      }
+
+      function resetClearHistoryConfirm() {
+        if (state.clearHistoryConfirmTimer) {
+          clearTimeout(state.clearHistoryConfirmTimer);
+          state.clearHistoryConfirmTimer = null;
+        }
+        el.clearHistoryBtn.dataset.confirming = 'false';
+        el.clearHistoryBtn.textContent = 'Xóa lịch sử';
+      }
+
+      function handleClearHistoryClick() {
+        if (el.clearHistoryBtn.dataset.confirming !== 'true') {
+          el.clearHistoryBtn.dataset.confirming = 'true';
+          el.clearHistoryBtn.textContent = 'Xác nhận xóa?';
+          state.clearHistoryConfirmTimer = setTimeout(resetClearHistoryConfirm, 4000);
+          return;
+        }
+        state.history = [];
+        saveStorage(STORAGE_KEYS.history, '[]');
+        renderHistory();
+        showToast('Đã xóa toàn bộ lịch sử quét.', 'ok');
+      }
+
+      async function analyzeCurrentImage() {
+        if (!state.currentImage || state.isAnalyzing) {
+          if (!state.currentImage) showToast('Vui lòng chọn, chụp hoặc dán một ảnh món ăn trước.', 'warn');
+          return;
+        }
+
+        const sample = state.currentImage.sampleId ? SAMPLE_DISHES[state.currentImage.sampleId] : null;
+        setNotice(el.resultNotice, '');
+
+        // Instant Demo Mode for sample dishes
+        if (state.mode === 'demo' && sample) {
+          const demoResult = { ...sample, mode: 'demo' };
+          renderResult(demoResult);
+          await saveHistoryEntry(demoResult, sample.src);
+          return;
+        }
+
+        // Demo Mode with custom uploaded/captured photo -> switch to AI Live (proxy-first)
+        if (state.mode === 'demo' && !sample) {
+          setMode('live');
+        }
+
+        // Live API execution (tries Netlify proxy first, falls back to localStorage key on 404/405/501/503)
+        state.isAnalyzing = true;
+        el.analyzeBtn.disabled = true;
+        el.resultEmpty.hidden = true;
+        el.resultContent.hidden = true;
+        el.resultLoading.hidden = false;
+
+        try {
+          const liveResult = await callGeminiLive(state.currentImage.dataUrl);
+          renderResult(liveResult);
+          await saveHistoryEntry(liveResult, state.currentImage.dataUrl);
+          showToast(`Đã nhận diện: ${liveResult.dishName}`, 'ok');
+        } catch (err) {
+          el.resultLoading.hidden = true;
+          const message = err && err.message ? err.message : 'Phân tích AI thất bại.';
+          setNotice(el.resultNotice, message, err && err.needsApiKey ? 'warn' : 'error');
+          if (sample) {
+            const demoFallback = { ...sample, mode: 'demo' };
+            renderResult(demoFallback);
+            showToast('API chưa sẵn sàng, đã tạm hiển thị dữ liệu mẫu để bạn xem.', 'warn');
+          } else {
+            el.resultEmpty.hidden = false;
+          }
+          if (err && err.needsApiKey) {
+            openKeyModal();
+          }
+        } finally {
+          state.isAnalyzing = false;
+          el.analyzeBtn.disabled = false;
+        }
+      }
+
+      async function selectSample(sampleId) {
+        const sample = SAMPLE_DISHES[sampleId];
+        if (!sample) return;
+        setNotice(el.inputNotice, '');
+        setPreview({
+          dataUrl: sample.src,
+          mimeType: 'image/jpeg',
+          label: `Món mẫu · ${sample.dishName}`,
+          sampleId: sample.id,
+        });
+        await analyzeCurrentImage();
+      }
+
+      function openKeyModal() {
+        el.apiKeyInput.value = state.apiKey;
+        el.apiKeyInput.type = 'password';
+        el.toggleKeyVisBtn.textContent = 'Hiện';
+        setNotice(el.keyModalError, '');
+        el.deleteKeyBtn.hidden = !state.apiKey;
+        if (typeof el.keyModal.showModal === 'function') el.keyModal.showModal();
+      }
+
+      function openInstallModal() {
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        el.standaloneStatus.textContent = isStandalone ? 'Đang chạy ở chế độ ứng dụng độc lập.' : 'Trình duyệt web tiêu chuẩn.';
+        el.installDirectWrap.hidden = !state.deferredPrompt;
+        if (typeof el.installModal.showModal === 'function') el.installModal.showModal();
+      }
+
+      async function triggerPwaInstall() {
+        if (!state.deferredPrompt) {
+          openInstallModal();
+          return;
+        }
+        state.deferredPrompt.prompt();
+        const choice = await state.deferredPrompt.userChoice;
+        state.deferredPrompt = null;
+        el.installAppBtn.hidden = true;
+        el.installDirectWrap.hidden = true;
+        if (el.installModal.open) el.installModal.close();
+        if (choice && choice.outcome === 'accepted') {
+          showToast('Đã cài đặt FoodLens AI thành công.', 'ok');
+        }
+      }
+
+      function bindEvents() {
+        el.modeDemoBtn.addEventListener('click', () => setMode('demo'));
+        el.modeLiveBtn.addEventListener('click', () => setMode('live'));
+        el.openKeyBtn.addEventListener('click', openKeyModal);
+        el.openInstallGuideBtn.addEventListener('click', openInstallModal);
+        el.installAppBtn.addEventListener('click', triggerPwaInstall);
+        el.installFromModalBtn.addEventListener('click', triggerPwaInstall);
+
+        document.querySelectorAll('[data-close]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const dlg = document.getElementById(btn.dataset.close);
+            if (dlg && dlg.open) dlg.close();
+          });
+        });
+
+        el.tabUpload.addEventListener('click', () => switchInputTab('upload'));
+        el.tabCamera.addEventListener('click', () => switchInputTab('camera'));
+
+        el.dropzone.addEventListener('click', () => el.fileInput.click());
+        el.dropzone.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            el.fileInput.click();
+          }
+        });
+        el.fileInput.addEventListener('change', () => {
+          if (el.fileInput.files?.[0]) handleImageFile(el.fileInput.files[0], 'Ảnh tải lên');
+          el.fileInput.value = '';
+        });
+
+        ['dragenter', 'dragover'].forEach((evt) => {
+          el.dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            el.dropzone.classList.add('drag-over');
+          });
+        });
+        ['dragleave', 'drop'].forEach((evt) => {
+          el.dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            el.dropzone.classList.remove('drag-over');
+          });
+        });
+        el.dropzone.addEventListener('drop', (e) => {
+          const file = e.dataTransfer?.files?.[0];
+          if (file) handleImageFile(file, 'Ảnh kéo thả');
+        });
+
+        document.addEventListener('paste', (e) => {
+          if (el.keyModal.open) return;
+          const items = e.clipboardData?.items;
+          if (!items) return;
+          for (const item of items) {
+            if (item.type && item.type.startsWith('image/')) {
+              const file = item.getAsFile();
+              if (file) {
+                switchInputTab('upload');
+                handleImageFile(file, 'Ảnh dán clipboard');
+                e.preventDefault();
+                break;
+              }
+            }
+          }
+        });
+
+        el.startCamBtn.addEventListener('click', startCamera);
+        el.flipCamBtn.addEventListener('click', flipCamera);
+        el.captureBtn.addEventListener('click', captureFrame);
+        el.stopCamBtn.addEventListener('click', stopCamera);
+
+        el.analyzeBtn.addEventListener('click', analyzeCurrentImage);
+        el.clearPreviewBtn.addEventListener('click', () => {
+          setPreview(null);
+          setNotice(el.inputNotice, '');
+        });
+
+        el.sampleGrid.querySelectorAll('.sample-card').forEach((btn) => {
+          btn.addEventListener('click', () => selectSample(btn.dataset.sample));
+        });
+
+        el.clearHistoryBtn.addEventListener('click', handleClearHistoryClick);
+
+        el.toggleKeyVisBtn.addEventListener('click', () => {
+          const isHidden = el.apiKeyInput.type === 'password';
+          el.apiKeyInput.type = isHidden ? 'text' : 'password';
+          el.toggleKeyVisBtn.textContent = isHidden ? 'Ẩn' : 'Hiện';
+        });
+
+        el.keyForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const trimmed = el.apiKeyInput.value.trim();
+          if (trimmed.length < 16 || /\s/.test(trimmed)) {
+            setNotice(el.keyModalError, 'API Key không hợp lệ (quá ngắn hoặc chứa khoảng trắng).', 'error');
+            return;
+          }
+          state.apiKey = trimmed;
+          saveStorage(STORAGE_KEYS.apiKey, trimmed);
+          setMode('live');
+          el.keyModal.close();
+          showToast('Đã lưu API Key và bật chế độ AI Live.', 'ok');
+        });
+
+        el.deleteKeyBtn.addEventListener('click', () => {
+          state.apiKey = '';
+          saveStorage(STORAGE_KEYS.apiKey, null);
+          setMode(state.proxyAvailable === false ? 'demo' : 'live');
+          el.keyModal.close();
+          showToast('Đã xóa API Key khỏi trình duyệt.');
+        });
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          state.deferredPrompt = e;
+          el.installAppBtn.hidden = false;
+          el.installDirectWrap.hidden = false;
+        });
+
+        window.addEventListener('appinstalled', () => {
+          state.deferredPrompt = null;
+          el.installAppBtn.hidden = true;
+          el.installDirectWrap.hidden = true;
+          showToast('FoodLens AI đã được cài lên thiết bị.', 'ok');
+        });
+
+        window.addEventListener('beforeunload', stopCamera);
+      }
+
+      function highlightIosInstall() {
+        const ua = navigator.userAgent || '';
+        const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        if (isIos && !isStandalone) {
+          el.openInstallGuideBtn.classList.add('btn-highlight');
+          el.openInstallGuideBtn.textContent = 'Cài iOS';
+        }
+      }
+
+      function registerServiceWorker() {
+        if (!('serviceWorker' in navigator)) return;
+        const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (!isSecure) return;
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+            showToast('Không thể đăng ký Service Worker offline.', 'warn');
+          });
+        });
+      }
+
+      updateModeUI();
+      renderHistory();
+      bindEvents();
+      highlightIosInstall();
+      registerServiceWorker();
+    })();
+  </script>
+</body>
+</html>

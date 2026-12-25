@@ -1,0 +1,40 @@
+{
+  "id": "./",
+  "name": "FoodLens AI — Nhận diện món ăn & Dinh dưỡng",
+  "short_name": "FoodLens AI",
+  "description": "Quét camera hoặc tải ảnh món ăn để AI nhận diện tên món, nguyên liệu, dinh dưỡng ước tính và nguồn bài viết thực tế.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF7F2",
+  "theme_color": "#C2411D",
+  "lang": "vi",
+  "categories": ["food", "health", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
